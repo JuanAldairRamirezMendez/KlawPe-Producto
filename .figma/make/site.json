@@ -1,0 +1,10 @@
+{
+  "description": "Ayuda a ingenieros de obra en zonas altoandinas del Perú a elegir horarios seguros para vaciar concreto con pronósticos meteorológicos y análisis de riesgos.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
