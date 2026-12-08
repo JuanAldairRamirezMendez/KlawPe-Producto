@@ -1,0 +1,33 @@
+services:
+  api:
+    build:
+      # El contexto es la raíz del repo para que exista el paquete `backend/`.
+      context: ..
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/app/backend          # dev: recarga cambios del backend
+      - ./ml/model:/app/ml/model # P3 copia aquí los pesos .pt/.onnx
+      - obras_data:/app/data     # persistencia SQLite de obras
+    environment:
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+      - OBRAS_DB_PATH=/app/data/obras.db
+      - ENABLE_ML_GRID=0         # 1 cuando P3 habilite el ConvLSTM
+      - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:8443
+    depends_on:
+      - redis
+    command: uvicorn backend.api.main:app --host 0.0.0.0 --port 8000
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      # 6379/6380 pueden estar ocupados por otros proyectos; 6381 por defecto.
+      - "${REDIS_HOST_PORT:-6381}:6379"
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:
+  obras_data:
