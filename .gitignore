@@ -44,7 +44,14 @@ htmlcov/
 
 # Generated analysis output and unpacked model checkpoint
 /graphify-out/
-/modelo/modelo_aire/
+/modelo/
+
+# Local agent skill installations and generated registry lock
+/.agents/
+/.claude/
+/.cline/
+/.opencode/
+/skills-lock.json
 
 # OS metadata
 .DS_Store
