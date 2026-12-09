@@ -64,10 +64,13 @@ def _build_synthetic_gfs_grid_for_3_days(
 
 
 def main() -> None:
-    print("1) Inicialización por defecto (sin pesos definitivos de Kaggle):")
+    print("1) Inicialización por defecto (activa AIRE si modelo_aire.pt está presente):")
     default_service = ConvLSTMInferenceService()
     print("   health:", default_service.health())
-    assert default_service.available is False
+    expected_avail = (Path(__file__).resolve().parents[1] / "model" / "modelo_aire.pt").is_file()
+    assert default_service.available is expected_avail
+    missing_service = ConvLSTMInferenceService(weights_path="nonexistent_checkpoint.pt")
+    assert missing_service.available is False
 
     print("\n2) Simulación de consumo P2 con checkpoint sintético temporal (NO datos reales):")
     static = _build_synthetic_static()
