@@ -18,14 +18,18 @@ export function limaNow() {
   const g = (t: string) => p.find((x) => x.type === t)!.value
   return { date: `${g('year')}-${g('month')}-${g('day')}`, hour: Number(g('hour')) % 24 }
 }
-export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('es-PE', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false })
-export const fmtDateTime = (iso: string) => `${new Date(iso).toLocaleDateString('es-PE', { timeZone: TZ, day: '2-digit', month: '2-digit' })} ${fmtTime(iso)}`
+const localeTag = (locale: string) => locale === 'qu' ? 'qu-PE' : locale === 'ay' ? 'ay-PE' : 'es-PE'
+export const fmtTime = (iso: string, locale = 'es') => new Date(iso).toLocaleTimeString(localeTag(locale), { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false })
+export const fmtDateTime = (iso: string, locale = 'es') => `${new Date(iso).toLocaleDateString(localeTag(locale), { timeZone: TZ, day: '2-digit', month: '2-digit' })} ${fmtTime(iso, locale)}`
 export const VALID_HOURS = 6
 export const validUntil = (iso: string) => new Date(new Date(iso).getTime() + VALID_HOURS * 3600e3).toISOString()
-export function dayLabel(date: string, i: number) {
-  if (i === 0) return 'Hoy'
-  if (i === 1) return 'Mañana'
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString('es-PE', { weekday: 'long', timeZone: 'UTC' }).replace(/^./, (c) => c.toUpperCase())
+export function dayLabel(date: string, i: number, locale = 'es') {
+  const localeTag = locale === 'qu' ? 'qu-PE' : locale === 'ay' ? 'ay-PE' : 'es-PE'
+  if (i === 0) return locale === 'qu' ? 'Kunan' : locale === 'ay' ? 'Jichha' : 'Hoy'
+  if (i === 1) return locale === 'qu' ? 'Paqarin' : locale === 'ay' ? 'Qharüru' : 'Mañana'
+  if (locale === 'qu') return `P’unchay ${date.slice(8, 10)}/${date.slice(5, 7)}`
+  if (locale === 'ay') return `Uru ${date.slice(8, 10)}/${date.slice(5, 7)}`
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(localeTag, { weekday: 'long', timeZone: 'UTC' }).replace(/^./, (c) => c.toUpperCase())
 }
 export const dayShort = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`
 

@@ -46,7 +46,19 @@ react(),
       },
       // Tool files are separate from application source and must not trigger preview updates.
       watch: {
-        ignored: ['**/.figma/**'],
+        ignored: [
+          '**/.figma/**',
+          '**/.venv/**',
+          '**/venv/**',
+          '**/__pycache__/**',
+          '**/graphify-out/**',
+          '**/backend/**',
+          '**/modelo/**',
+          '**/.agents/**',
+          '**/.claude/**',
+          '**/.cline/**',
+          '**/.opencode/**',
+        ],
       },
     },
     preview: {

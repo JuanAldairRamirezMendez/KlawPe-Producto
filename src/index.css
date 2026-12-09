@@ -13,6 +13,113 @@
   --color-line: #dedcd4;
 }
 
+html {
+  font-size: 100%;
+  text-size-adjust: 100%;
+}
+
+html.theme-dark {
+  color-scheme: dark;
+  --color-sand: #151d1b;
+  --color-forest: #456b50;
+  --color-sage: #a4ca9a;
+  --color-amber: #edbd64;
+  --color-danger: #d26d61;
+  --color-ink: #edf2eb;
+  --color-muted: #b6c1bb;
+  --color-line: #3a4942;
+}
+
+.theme-dark body {
+  background: var(--color-sand);
+  color: var(--color-ink);
+}
+
+.theme-dark .bg-white {
+  background-color: #202b27;
+  color: var(--color-ink);
+}
+
+.theme-dark .bg-forest {
+  background-color: #294536;
+}
+
+.theme-dark .text-forest {
+  color: #a8d09d;
+}
+
+.theme-dark .border-line {
+  border-color: var(--color-line);
+}
+
+.theme-dark input,
+.theme-dark select,
+.theme-dark textarea {
+  border-color: #53625a;
+  background-color: #202b27;
+  color: var(--color-ink);
+}
+
+.theme-dark select option {
+  background: #202b27;
+  color: var(--color-ink);
+}
+
+.welcome-panel {
+  position: relative;
+  overflow: hidden;
+  align-items: center;
+  padding: 1.15rem;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background-color: #edf3ee;
+  background-image: repeating-linear-gradient(145deg, transparent 0 42px, rgb(45 74 30 / 4%) 43px 44px);
+}
+
+.theme-dark .welcome-panel {
+  background-color: #202b27;
+  background-image: repeating-linear-gradient(145deg, transparent 0 42px, rgb(164 202 154 / 5%) 43px 44px);
+}
+
+.welcome-mark {
+  color: #f5f7f1;
+  background: #2d4a1e;
+}
+
+.mobile-nav {
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 100;
+  top: 0.5rem;
+  left: 0.5rem;
+  transform: translateY(-160%);
+  border-radius: 6px;
+  padding: 0.7rem 1rem;
+  background: #1a1a18;
+  color: #fff;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.theme-dark .welcome-mark {
+  color: #f5f7f1;
+  background: #456b50;
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
@@ -37,4 +144,16 @@
   body * { visibility: hidden; }
   #print-area, #print-area * { visibility: visible; }
   #print-area { position: absolute; left: 0; top: 0; width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    view-transition-name: none !important;
+  }
 }
