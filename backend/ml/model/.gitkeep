@@ -1,0 +1,2 @@
+# P3 copia aquí los pesos del modelo (.pt / .onnx).
+# Montado en el contenedor como /app/ml/model (ver docker-compose.yml).

@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Datos generados en runtime
+data/
+
+# Pesos del modelo ML (P3): no versionar binarios, sí el .gitkeep
+ml/model/*
+!ml/model/.gitkeep
+
+.env
