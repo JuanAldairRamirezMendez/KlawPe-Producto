@@ -113,3 +113,84 @@ export function validateRequest(req: ForecastRequest): string[] {
   if (req.mix < -5 || req.mix > 45) errors.push('Temperatura mezcla entre −5 y 45 °C');
   return errors;
 }
+
+/** ========================
+ *  Datos de demostración + getForecast (usado por src/lib/forecast.ts)
+ *  ======================== */
+
+export type ForecastStatus = ForecastResponse['status']
+export const FORECAST_STATUSES: readonly ForecastStatus[] = ['ml', 'live', 'cache', 'fallback', 'demo']
+/**
+ * Pronóstico para la UI (contrato del Día 0).
+ * 1) `?mock=ml|live|cache|fallback|demo` fuerza datos de demostración con ese estado.
+ * 2) Si no, llama a POST /api/forecast del backend.
+ * 3) Si el backend no responde o devuelve algo fuera de contrato → datos de demostración (status 'demo').
+ */
+export async function getForecast(req: ForecastRequest): Promise<ForecastResponse> {
+  const forced = new URLSearchParams(location.search).get('mock')
+  if (FORECAST_STATUSES.includes(forced as ForecastStatus)) return mockResponse(req, forced as ForecastStatus)
+  const ctl = new AbortController()
+  const to = setTimeout(() => ctl.abort(), 9000)
+  try {
+    const res = await fetch(`${API_BASE}/api/forecast`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req),
+      signal: ctl.signal,
+    })
+    if (!res.ok) throw new Error(`POST /api/forecast ${res.status}`)
+    const data: ForecastResponse = await res.json()
+    const okDay = (d: ForecastDay) => d?.local?.length === 24 && d?.gfs?.length === 24
+    if (!Array.isArray(data?.days) || data.days.length < 3 || !data.days.every(okDay)) throw new Error('fuera de contrato')
+    return data
+  } catch {
+    return mockResponse(req, 'demo')
+  } finally {
+    clearTimeout(to)
+  }
+}
+
+/* ---------- Mock (datos de demostración, mismo shape que el backend) ---------- */
+const TZ = 'America/Lima'
+const T = [3, 2, 2, 1, 1, 1, 2, 4, 7, 10, 12, 14, 16, 17, 17, 16, 14, 12, 9, 7, 6, 5, 4, 3]
+const RH = [82, 84, 85, 86, 87, 87, 84, 78, 70, 64, 58, 52, 46, 40, 34, 30, 36, 44, 55, 64, 70, 75, 78, 80]
+const W = [3, 3, 2, 2, 2, 2, 3, 3, 4, 5, 6, 8, 12, 16, 20, 24, 20, 14, 9, 6, 5, 4, 4, 3]
+
+const MOCK_SOURCES: Record<ForecastStatus, { local: string; gfs: string }> = {
+  ml: { local: 'Downscaling ConvLSTM PUCP sobre GFS (mock)', gfs: 'GFS 0.25° (NOAA), punto de malla (mock)' },
+  live: { local: 'Open-Meteo, mejor modelo disponible (mock)', gfs: 'GFS 0.25° (NOAA), punto de malla (mock)' },
+  cache: { local: 'Open-Meteo desde caché < 30 min (mock)', gfs: 'GFS 0.25° (NOAA), punto de malla (mock)' },
+  fallback: { local: 'GFS corregido por gradiente térmico 6.5 °C/km (mock)', gfs: 'GFS 0.25° (NOAA), punto de malla (mock)' },
+  demo: { local: 'Datos de demostración (sin backend)', gfs: 'Datos de demostración (sin backend)' },
+}
+
+function limaToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+}
+function addDays(d: string, n: number) {
+  const x = new Date(`${d}T12:00:00Z`)
+  x.setUTCDate(x.getUTCDate() + n)
+  return x.toISOString().slice(0, 10)
+}
+
+function mockResponse(req: ForecastRequest, status: ForecastStatus): ForecastResponse {
+  const today = limaToday()
+  const dT = [0, -1.5, 1], dW = [1, 1.5, 0.8], dR = [0, 8, -8]
+  const days: ForecastDay[] = [0, 1, 2].map((d) => {
+    const local = T.map((t, h) => ({
+      h,
+      t: +(t + dT[d] - (req.alt - 3120) * 0.0065).toFixed(1),
+      rh: Math.max(15, Math.min(98, RH[h] + dR[d])),
+      w: Math.round(W[h] * dW[d]),
+    }))
+    const gfs = local.map((x) => ({ h: x.h, t: +(x.t + (x.t > 8 ? 2.6 : 1.4)).toFixed(1), rh: x.rh, w: Math.round(x.w * 0.7 + 1) }))
+    return { date: addDays(today, d), local, gfs }
+  })
+  return {
+    days,
+    issued_at: new Date().toISOString(),
+    status,
+    source_local: MOCK_SOURCES[status].local,
+    source_gfs: MOCK_SOURCES[status].gfs,
+  }
+}
