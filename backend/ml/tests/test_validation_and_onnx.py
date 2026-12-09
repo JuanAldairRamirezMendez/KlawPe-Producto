@@ -81,10 +81,10 @@ def test_regional_cache_reuses_inference_across_two_obras(synthetic_static, tmp_
     assert res_changed["cache_hit"] is False
 
 
-def test_onnx_preflight_and_blocked_without_artifacts():
+def test_onnx_preflight_and_blocked_without_artifacts(tmp_path):
     cap = check_onnx_environment()
     assert isinstance(cap.recommendation, str) and cap.recommendation
-    res = export_model_to_onnx()
+    res = export_model_to_onnx(weights_path=tmp_path / "missing_weights.pt")
     assert res["status"] == "blocked_missing_artifacts"
     assert res["available"] is False
 
@@ -127,6 +127,7 @@ def test_scientific_evaluation_metrics_and_synthetic_pipeline(synthetic_static, 
         out_dir=out_dir,
         val_start="2024060212",
         embargo_hours=6,
+        weights_path=tmp_path / "missing_weights.pt",
     )
     assert report["klawpe_status"]["available"] is False
     assert len(report["figures"]) == 4

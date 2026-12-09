@@ -214,8 +214,22 @@ def inspect_checkpoint(
     else:
         static_data = _synthetic_geometry_static()
 
-    conv_params = dict(cfg.model_params)
-    conv_params.pop("prediction_mode", None)
+    conv_allowed = {
+        "in_vars",
+        "out_vars",
+        "hidden_channels",
+        "num_layers",
+        "kernel_size",
+        "use_time_features",
+        "use_terrain",
+        "terrain_in_channels",
+        "terrain_out_channels",
+    }
+    conv_params = (
+        {k: v for k, v in cfg.model_params.items() if k in conv_allowed}
+        if cfg.adapter == "convlstm"
+        else {}
+    )
     conv_configured = DownscalingConvLSTMModel(
         gfs_shape=cfg.gfs_shape,
         wrf_shape=cfg.wrf_shape,
