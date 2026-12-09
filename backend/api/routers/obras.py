@@ -11,6 +11,7 @@ router = APIRouter(prefix="/obras", tags=["obras"])
 
 # ─── Pydantic models para request/response ──────────────────────────
 class ObraCreate(BaseModel):
+    id: Optional[str] = Field(None, min_length=1, max_length=64)
     name: str = Field(..., min_length=1, max_length=100)
     location: str = Field(..., min_length=1, max_length=200)
     lat: str = Field(..., pattern=r"^-?\d+(\.\d+)?$")

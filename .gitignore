@@ -3,6 +3,8 @@ dist/
 build/
 .cache/
 .env*
+!.env.example
+!.env.*.example
 .vite/
 vite.config.*.timestamp-*
 *.tsbuildinfo
@@ -12,6 +14,41 @@ logs/
 .claude-replay.*
 .tmp-*
 /.figma/design-context/
+
+# Python runtimes, caches and test output
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+
+# Local runtime data
+/data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# The project uses pnpm; do not keep an incidental npm lockfile
+/package-lock.json
+
+# Generated analysis output and unpacked model checkpoint
+/graphify-out/
+/modelo/modelo_aire/
+
+# OS metadata
+.DS_Store
+Thumbs.db
 
 # Platform-managed agentplat state, not project source. In the
 # client-initiated single-repo workspace layout (make's `Path: "."` spec) the

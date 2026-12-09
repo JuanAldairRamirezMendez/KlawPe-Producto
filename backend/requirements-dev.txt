@@ -1,2 +1,4 @@
 -r requirements.txt
+-r ml/requirements-cpu.txt
 pytest>=8.0,<9.0
+httpx2>=2.0,<3.0

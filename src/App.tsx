@@ -21,7 +21,7 @@ const NAV = [
 
 function Shell() {
   const embed = new URLSearchParams(location.search).has('embed')
-  const { obras, obra, setActive, saveObra, removeObra, a, fc, loading } = useApp()
+  const { obras, obra, setActive, saveObra, removeObra, obraSyncError, a, fc, loading } = useApp()
   const [view, setView] = useState<View>('control')
   const [modal, setModal] = useState<'edit' | 'new' | 'export' | null>(null)
   const date = new Date().toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Lima' })
@@ -56,6 +56,7 @@ function Shell() {
         )}
       </header>
       <main className="mx-auto max-w-[1440px] px-4 py-4 md:px-8 md:py-6">
+        {obraSyncError && <p role="alert" className="mb-4 rounded-[8px] border border-[#E8A020] bg-[#FBEBC8] px-4 py-3 text-sm text-[#5C3B00]">{obraSyncError}</p>}
         {view === 'system' && !embed ? <System /> : view === 'compare' && !embed ? <Compare register={() => setModal('new')} /> : !fc || !a || (loading && !a) ? <Loading /> : (
           <>
             {(view === 'control' || embed) && <Control embed={embed} go={setView} onExport={() => setModal('export')} />}
@@ -69,8 +70,8 @@ function Shell() {
           <button onClick={() => setView('system')} className="cursor-pointer underline underline-offset-2">Sistema de diseño</button>
         </footer>
       )}
-      {modal === 'edit' && <Registro obra={obra} canDelete={obras.length > 1} onSave={(o) => { saveObra(o); setModal(null) }} onDelete={() => { removeObra(obra.id); setModal(null) }} onClose={() => setModal(null)} />}
-      {modal === 'new' && <Registro isNew obra={blankObra()} onSave={(o) => { saveObra(o); setModal(null) }} onDelete={() => {}} onClose={() => setModal(null)} />}
+      {modal === 'edit' && <Registro obra={obra} canDelete={obras.length > 1} onSave={async (o) => { await saveObra(o); setModal(null) }} onDelete={async () => { await removeObra(obra.id); setModal(null) }} onClose={() => setModal(null)} />}
+      {modal === 'new' && <Registro isNew obra={blankObra()} onSave={async (o) => { await saveObra(o); setModal(null) }} onDelete={() => {}} onClose={() => setModal(null)} />}
       {modal === 'export' && <Resumen onClose={() => setModal(null)} />}
     </div>
   )

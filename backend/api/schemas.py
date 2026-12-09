@@ -17,12 +17,12 @@ class HourPoint(BaseModel):
 
 class ForecastDay(BaseModel):
     date: str = Field(..., description="Fecha YYYY-MM-DD")
-    local: list[HourPoint]  # 24 h — ConvLSTM o fallback
-    gfs: list[HourPoint]  # 24 h — GFS crudo
+    local: list[HourPoint] = Field(..., min_length=24, max_length=24)
+    gfs: list[HourPoint] = Field(..., min_length=24, max_length=24)
 
 
 class ForecastResponse(BaseModel):
-    days: list[ForecastDay]  # siempre 3 días
+    days: list[ForecastDay] = Field(..., min_length=3, max_length=3)
     issued_at: str
     status: str = Field(
         ..., pattern=r"^(live|cache|ml|fallback|demo)$"

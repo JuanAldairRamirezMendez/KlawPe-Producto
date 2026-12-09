@@ -1,3 +1,5 @@
+import type { Obra } from './model'
+
 /** ========================
  *  Contrato Pydantic ↔ TypeScript
  *  Espejo EXACTO de backend/api/schemas.py
@@ -80,7 +82,104 @@ export function toForecastFE(resp: ForecastResponse): ForecastFE {
  *  Cliente API — llama a POST /api/forecast
  *  ======================== */
 
-const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
+
+interface ObraRecord extends Obra {
+  createdAt: string
+  updatedAt: string
+}
+
+function fromObraRecord(record: ObraRecord): Obra {
+  const { id, name, location, lat, lng, alt, element, mix, notes } = record
+  return { id, name, location, lat, lng, alt, element, mix, notes }
+}
+
+async function readObraResponse<T>(response: Response): Promise<T> {
+  if (!response.ok) throw new Error(`Error API de obras ${response.status}`)
+  return response.json() as Promise<T>
+}
+
+export async function listObras(): Promise<Obra[]> {
+  const response = await fetch(`${API_BASE}/api/obras`)
+  const data = await readObraResponse<{ obras: ObraRecord[] }>(response)
+  return data.obras.map(fromObraRecord)
+}
+
+export async function createObraRecord(obra: Obra): Promise<Obra> {
+  const response = await fetch(`${API_BASE}/api/obras`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(obra),
+  })
+  return fromObraRecord(await readObraResponse<ObraRecord>(response))
+}
+
+export async function updateObraRecord(obra: Obra): Promise<Obra> {
+  const { id, ...payload } = obra
+  const response = await fetch(`${API_BASE}/api/obras/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return fromObraRecord(await readObraResponse<ObraRecord>(response))
+}
+
+export async function deleteObraRecord(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/obras/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!response.ok) throw new Error(`Error API de obras ${response.status}`)
+}
+
+let obraSyncRequest: Promise<Obra[]> | undefined
+
+export function synchronizeObras(localObras: Obra[]): Promise<Obra[]> {
+  if (obraSyncRequest) return obraSyncRequest
+  const request = (async () => {
+    const remote = await listObras()
+    const byId = new Map(remote.map((obra) => [obra.id, obra]))
+    for (const local of localObras) {
+      if (byId.has(local.id)) continue
+      try {
+        byId.set(local.id, await createObraRecord(local))
+      } catch (error) {
+        const latest = await listObras()
+        const existing = latest.find((obra) => obra.id === local.id)
+        if (!existing) throw error
+        byId.set(existing.id, existing)
+      }
+    }
+    return [...byId.values()]
+  })()
+  obraSyncRequest = request
+  void request.catch(() => {
+    if (obraSyncRequest === request) obraSyncRequest = undefined
+  })
+  return request
+}
+
+export async function downloadForecastPdf(req: ForecastRequest, obraId: string): Promise<void> {
+  const query = new URLSearchParams({
+    lat: String(req.lat),
+    lng: String(req.lng),
+    alt: String(req.alt),
+    mix: String(req.mix),
+    obra_id: obraId,
+  })
+  const response = await fetch(`${API_BASE}/api/forecast/export?${query}`)
+  if (!response.ok) throw new Error(`No se pudo generar el PDF (${response.status})`)
+  const blob = await response.blob()
+  if (blob.type !== 'application/pdf') throw new Error('La API no devolvió un PDF válido')
+
+  const filename = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]
+    ?? 'vaciado-andino.pdf'
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 
 export async function fetchForecast(req: ForecastRequest): Promise<ForecastFE> {
   const res = await fetch(`${API_BASE}/api/forecast`, {
@@ -120,6 +219,7 @@ export function validateRequest(req: ForecastRequest): string[] {
 
 export type ForecastStatus = ForecastResponse['status']
 export const FORECAST_STATUSES: readonly ForecastStatus[] = ['ml', 'live', 'cache', 'fallback', 'demo']
+const inFlightForecasts = new Map<string, Promise<ForecastResponse>>()
 /**
  * Pronóstico para la UI (contrato del Día 0).
  * 1) `?mock=ml|live|cache|fallback|demo` fuerza datos de demostración con ese estado.
@@ -129,24 +229,38 @@ export const FORECAST_STATUSES: readonly ForecastStatus[] = ['ml', 'live', 'cach
 export async function getForecast(req: ForecastRequest): Promise<ForecastResponse> {
   const forced = new URLSearchParams(location.search).get('mock')
   if (FORECAST_STATUSES.includes(forced as ForecastStatus)) return mockResponse(req, forced as ForecastStatus)
-  const ctl = new AbortController()
-  const to = setTimeout(() => ctl.abort(), 9000)
+  const key = `${req.lat}:${req.lng}:${req.alt}:${req.mix}`
+  const pending = inFlightForecasts.get(key)
+  if (pending) return pending
+
+  const request = (async () => {
+    const ctl = new AbortController()
+    const to = setTimeout(() => ctl.abort(), 60_000)
+    try {
+      const res = await fetch(`${API_BASE}/api/forecast`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(req),
+        signal: ctl.signal,
+      })
+      if (!res.ok) throw new Error(`POST /api/forecast ${res.status}`)
+      const data: ForecastResponse = await res.json()
+      const okDay = (d: ForecastDay) => d?.local?.length === 24 && d?.gfs?.length === 24
+      if (!Array.isArray(data?.days) || data.days.length !== 3 || !data.days.every(okDay)) {
+        throw new Error('fuera de contrato')
+      }
+      return data
+    } catch {
+      return mockResponse(req, 'demo')
+    } finally {
+      clearTimeout(to)
+    }
+  })()
+  inFlightForecasts.set(key, request)
   try {
-    const res = await fetch(`${API_BASE}/api/forecast`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req),
-      signal: ctl.signal,
-    })
-    if (!res.ok) throw new Error(`POST /api/forecast ${res.status}`)
-    const data: ForecastResponse = await res.json()
-    const okDay = (d: ForecastDay) => d?.local?.length === 24 && d?.gfs?.length === 24
-    if (!Array.isArray(data?.days) || data.days.length < 3 || !data.days.every(okDay)) throw new Error('fuera de contrato')
-    return data
-  } catch {
-    return mockResponse(req, 'demo')
+    return await request
   } finally {
-    clearTimeout(to)
+    if (inFlightForecasts.get(key) === request) inFlightForecasts.delete(key)
   }
 }
 
@@ -157,7 +271,7 @@ const RH = [82, 84, 85, 86, 87, 87, 84, 78, 70, 64, 58, 52, 46, 40, 34, 30, 36, 
 const W = [3, 3, 2, 2, 2, 2, 3, 3, 4, 5, 6, 8, 12, 16, 20, 24, 20, 14, 9, 6, 5, 4, 4, 3]
 
 const MOCK_SOURCES: Record<ForecastStatus, { local: string; gfs: string }> = {
-  ml: { local: 'Downscaling ConvLSTM PUCP sobre GFS (mock)', gfs: 'GFS 0.25° (NOAA), punto de malla (mock)' },
+  ml: { local: 'Modelo AIRE (mock)', gfs: 'GFS 0.25° (NOAA), punto de malla (mock)' },
   live: { local: 'Open-Meteo, mejor modelo disponible (mock)', gfs: 'GFS 0.25° (NOAA), punto de malla (mock)' },
   cache: { local: 'Open-Meteo desde caché < 30 min (mock)', gfs: 'GFS 0.25° (NOAA), punto de malla (mock)' },
   fallback: { local: 'GFS corregido por gradiente térmico 6.5 °C/km (mock)', gfs: 'GFS 0.25° (NOAA), punto de malla (mock)' },

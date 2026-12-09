@@ -16,7 +16,8 @@ motor de análisis portado de `src/lib/model.ts` y exportación de reportes PDF.
 cd <raíz-del-repo>
 python -m venv .venv
 source .venv/bin/activate
-pip install -r backend/requirements.txt
+pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+  -r backend/requirements.txt -r backend/ml/requirements-cpu.txt
 
 # desarrollo / tests
 pip install -r backend/requirements-dev.txt
@@ -50,6 +51,8 @@ Levanta:
 > El contexto de build es la raíz del repo (`context: ..`), porque el paquete
 > Python se llama `backend`. Los pesos de P3 se montan desde `backend/ml/model`
 > en `/app/ml/model`.
+> Los pesos AIRE se montan en `/app/backend/ml/model` y el contenedor expone
+> ambas raíces de importación (`backend.*` y `ml.*`).
 >
 > El puerto de host de Redis es **6381** por defecto (6379/6380 suelen estar
 > ocupados por otros proyectos). Si también choca, usa `REDIS_HOST_PORT=<puerto>`.
@@ -60,7 +63,7 @@ Levanta:
 |---|---|---|
 | `REDIS_URL` | *(vacío)* | Si se define, usa Redis; si no, `InMemoryCache`. |
 | `OBRAS_DB_PATH` | `<repo>/data/obras.db` | Ruta SQLite para las obras. |
-| `ENABLE_ML_GRID` | `0` | `1` para pedir el grid 3x3 al futuro ConvLSTM. |
+| `ENABLE_ML_GRID` | `0` | `1` para activar AIRE dentro de su cobertura; Compose lo habilita. |
 | `CORS_ORIGINS` | `http://localhost:5173,...` | Orígenes permitidos (coma-separados). |
 | `LOG_LEVEL` | `INFO` | Nivel de logging. |
 
@@ -118,9 +121,16 @@ obras y generación de PDF (sin red).
 
 ## Integración ML (P3)
 
-El hook está preparado en `backend/domain/forecast_service.py`:
+ El camino operativo usa el ensamble AIRE con PyTorch CPU:
 
-- Con `ENABLE_ML_GRID=1` se descarga un grid 3x3×72 h en paralelo, listo para
-  `ConvLSTMInferenceService.predict()`.
-- Mientras P3 no esté disponible, el fallback barométrico responde con
-  `status: "fallback"`. El endpoint no cambia para P1.
+- Con `ENABLE_ML_GRID=1` y coordenadas dentro de cobertura se descarga GFS
+  17×13, se corre `ConvLSTMInferenceService.predict()` y se responde
+  `status: "ml"` si se obtienen las 72 horas completas.
+- La serie GFS del contrato se obtiene por separado de la serie local.
+- Fuera de cobertura o ante error de inferencia se usa Open-Meteo puntual y
+  `status: "live"`; si tampoco hay servicio ni caché completa, se muestran
+  datos demo (`status: "demo"`).
+- El runtime actual es PyTorch CPU; ONNX sigue pendiente de validar para el
+  ensamble completo. La ecuación de evaporación y la precisión frente a
+  observaciones independientes siguen siendo criterios de validación antes
+  de producción.

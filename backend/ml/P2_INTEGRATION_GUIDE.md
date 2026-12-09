@@ -53,20 +53,16 @@ AIRE calcula diferencias desde las **00:00 UTC del día (`idx_00`)**, **media ac
     ```
   - Enviar `"forecast_start": today_lima_00_utc.isoformat()` y `"forecast_hours": 72`. Si falta algún paso horario o las `00:00 UTC` iniciales, `predict()` lanzará `ValueError` para que P2 active el fallback controlado.
 
-## 4. Cambios pendientes del lado de P2 (`backend/`)
+## 4. Estado actual de la integración P2
 
-1. **`backend/domain/forecast_service.py`:**
-   - Preverificar si `(req.lat, req.lng)` está dentro de `[wrf_lats.min(), wrf_lats.max()] × [wrf_lons.min(), wrf_lons.max()]` usando `ml_service.static`; si está fuera (p. ej. Lima), saltar el fetch `17×13` e ir directo al fallback barométrico (`status="fallback"`).
-   - Descargar los 221 puntos en chunks (`50` pts/request) con `past_needed`/`forecast_needed` desde las `00:00 UTC`, convertir a `(H, 17, 13)`, llamar a `ml_service.predict(gfs_grid, None, req.lat, req.lng)` y agrupar en 3 `ForecastDay` con `status="ml"`.
-   - Mantener `gfs` independiente de `local` (Open-Meteo sin `elevation={alt}` de obra).
-2. **`backend/Dockerfile` (`context: ..`, `WORKDIR /app`):**
-   - Instalar `pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r backend/ml/requirements-cpu.txt` (incluye `torch`, `numpy`, `pandas>=2.0`, `PyYAML`).
-   - Configurar `ENV PYTHONPATH=/app:/app/backend KLAWPE_ML_DEVICE=cpu`.
-   - Utilizar `python:3.11-slim` (o imagen compatible con los wheels CPU).
-3. **`backend/docker-compose.yml`:**
-   - Ajustar el montaje del modelo a `./ml/model:/app/backend/ml/model:ro` (o confiar en el `COPY` si `modelo_aire.pt` está en el repo) sin sobrescribir la ruta con `/app/ml/model`.
-4. **`backend/pytest.ini`:**
-   - Ampliar `testpaths = tests ml/tests` para ejecutar ambas suites juntas.
+La ruta activa cubre los cambios de integración descritos en el plan:
+
+- `ForecastService` limita AIRE a su dominio, descarga la grilla GFS 17×13 y usa AIRE para producir 72 horas. La serie GFS puntual se obtiene por separado de la serie local.
+- `status="ml"` solo se devuelve cuando AIRE entrega el horizonte completo. Fuera de cobertura o ante error de inferencia se usa Open-Meteo directo (`status="live"`).
+- Docker instala `backend/requirements.txt` y `backend/ml/requirements-cpu.txt`, y configura `PYTHONPATH=/app:/app/backend` para los imports `backend.*` y `ml.*`.
+- Compose monta el checkpoint en `/app/backend/ml/model`; `backend/pytest.ini` descubre las pruebas de API y ML.
+
+La validación de la ecuación de evaporación y del pronóstico contra observaciones meteorológicas independientes sigue pendiente; no se debe confundir la prueba de integración con una validación científica.
 
 ## 5. Desviación documentada respecto a `PLAN.md`: PyTorch CPU vs ONNX
 

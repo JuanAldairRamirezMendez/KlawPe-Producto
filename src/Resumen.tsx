@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, Printer, X } from 'lucide-react'
 import { fmtAlt, LEVEL_LABEL, pad, STATE_LABEL } from './lib/model'
+import { downloadForecastPdf } from './lib/api-client'
 import { dayLabel, fmtDateTime, validUntil } from './lib/forecast'
 import { useApp } from './lib/store'
 import { Button } from './ui'
@@ -8,6 +9,8 @@ import { Button } from './ui'
 export default function Resumen({ onClose }: { onClose: () => void }) {
   const { obra, a, fc, dayIdx, th } = useApp()
   const [copied, setCopied] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', k)
@@ -17,7 +20,7 @@ export default function Resumen({ onClose }: { onClose: () => void }) {
   const d = fc.days[dayIdx]
   const best = a.best
   const hrs = best ? a.rows.slice(best.start, best.end + 1) : []
-  const src = fc.status === 'live' ? 'Servicio en vivo' : fc.status === 'cache' ? `Caché${fc.stale ? ' (desactualizada)' : ''}` : 'Datos de demostración'
+  const src = fc.status === 'ml' ? 'Modelo AIRE en vivo' : fc.status === 'live' ? 'Servicio en vivo' : fc.status === 'cache' ? `Caché${fc.stale ? ' (desactualizada)' : ''}` : fc.status === 'fallback' ? 'Fuente de respaldo' : 'Datos de demostración'
   const text = [
     `VACIADO ANDINO — Resumen de condiciones previstas`,
     `Obra: ${obra.name} (${obra.location}) · ${fmtAlt(obra.alt)} m s.n.m. · ${obra.lat}, ${obra.lng}`,
@@ -28,6 +31,17 @@ export default function Resumen({ onClose }: { onClose: () => void }) {
     `Apoyo a la planificación; no sustituye la decisión del ingeniero responsable.`,
   ].join('\n')
   const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { /* noop */ } }
+  const exportPdf = async () => {
+    setExporting(true)
+    setExportError('')
+    try {
+      await downloadForecastPdf({ lat: Number(obra.lat), lng: Number(obra.lng), alt: Number(obra.alt), mix: obra.mix }, obra.id)
+    } catch {
+      setExportError('No se pudo generar el PDF desde el backend. El resumen sigue disponible para imprimir desde el navegador.')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/50 p-4 md:p-10 print:static print:bg-transparent print:p-0" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -36,10 +50,11 @@ export default function Resumen({ onClose }: { onClose: () => void }) {
           <h2 id="rs" className="text-base font-bold">Resumen para el cuaderno de obra</h2>
           <div className="flex gap-2">
             <Button variant="secondary" onClick={copy}>{copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />} {copied ? 'Copiado' : 'Copiar texto'}</Button>
-            <Button onClick={() => window.print()}><Printer size={16} aria-hidden /> Imprimir / guardar PDF</Button>
+            <Button onClick={exportPdf} disabled={exporting}><Printer size={16} aria-hidden /> {exporting ? 'Generando PDF…' : 'Descargar PDF'}</Button>
             <Button variant="ghost" className="size-10 px-0" onClick={onClose} aria-label="Cerrar"><X size={18} aria-hidden /></Button>
           </div>
         </div>
+        {exportError && <p role="alert" className="mx-4 mt-4 rounded-[8px] border border-danger bg-[#F6D9D5] px-3 py-2 text-sm text-[#7A1F15] print:hidden">{exportError}</p>}
         <div id="print-area" className="space-y-5 p-6 md:p-8">
           <div className="flex items-start justify-between border-b-2 border-forest pb-4">
             <div><p className="text-sm font-bold tracking-[0.14em] text-forest">VACIADO ANDINO</p><h1 className="mt-1 text-xl font-bold">Condiciones previstas de vaciado</h1></div>

@@ -8,13 +8,13 @@ services:
       - "8000:8000"
     volumes:
       - ./:/app/backend          # dev: recarga cambios del backend
-      - ./ml/model:/app/ml/model # P3 copia aquí los pesos .pt/.onnx
+      - ./ml/model:/app/backend/ml/model:ro # Pesos del modelo AIRE
       - obras_data:/app/data     # persistencia SQLite de obras
     environment:
       - PYTHONUNBUFFERED=1
       - REDIS_URL=redis://redis:6379/0
       - OBRAS_DB_PATH=/app/data/obras.db
-      - ENABLE_ML_GRID=0         # 1 cuando P3 habilite el ConvLSTM
+      - ENABLE_ML_GRID=1         # Habilitado: modelo AIRE ensemble v1
       - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:8443
     depends_on:
       - redis

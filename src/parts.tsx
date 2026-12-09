@@ -1,5 +1,5 @@
 import { Database, FileText, RefreshCw, WifiOff } from 'lucide-react'
-import { dayLabel, dayShort, fmtDateTime, validUntil } from './lib/forecast'
+import { dayLabel, dayShort, fmtDateTime, validUntil, type Status } from './lib/forecast'
 import { useApp } from './lib/store'
 import { Button } from './ui'
 
@@ -17,9 +17,11 @@ export function DayTabs() {
   )
 }
 
-const ST = {
+const ST: Record<Status, { t: string; c: string }> = {
   live: { t: 'EN VIVO', c: 'bg-[#E4EFDD] text-[#1F3714] border-[#8DB87A]' },
+  ml: { t: 'MODELO AIRE', c: 'bg-[#DCEBF2] text-[#173B4A] border-[#78A8B8]' },
   cache: { t: 'CACHÉ', c: 'bg-[#FBEBC8] text-[#5C3B00] border-[#E8A020]' },
+  fallback: { t: 'RESPALDO', c: 'bg-[#FBEBC8] text-[#5C3B00] border-[#E8A020]' },
   demo: { t: 'DEMOSTRACIÓN', c: 'bg-[#F6D9D5] text-[#7A1F15] border-[#C0392B]' },
 }
 

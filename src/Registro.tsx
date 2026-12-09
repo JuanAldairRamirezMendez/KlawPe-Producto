@@ -5,7 +5,7 @@ import { Button, TempInput, fieldCls } from './ui'
 
 export const blankObra = (): Obra => ({ id: `o${Date.now()}`, name: '', location: '', lat: '-9.5277', lng: '-77.5278', alt: '', element: 'Losa', mix: 20, notes: '' })
 
-export default function Registro({ obra, isNew, canDelete, onSave, onDelete, onClose }: { obra: Obra; isNew?: boolean; canDelete?: boolean; onSave: (o: Obra) => void; onDelete: () => void; onClose: () => void }) {
+export default function Registro({ obra, isNew, canDelete, onSave, onDelete, onClose }: { obra: Obra; isNew?: boolean; canDelete?: boolean; onSave: (o: Obra) => void | Promise<void>; onDelete: () => void | Promise<void>; onClose: () => void }) {
   const [f, setF] = useState(obra)
   const [msg, setMsg] = useState('')
   const [tried, setTried] = useState(false)
@@ -52,7 +52,7 @@ export default function Registro({ obra, isNew, canDelete, onSave, onDelete, onC
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/50 p-4 md:p-10" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form noValidate role="dialog" aria-modal="true" aria-labelledby="rt"
-        onSubmit={(e) => { e.preventDefault(); setTried(true); if (!Object.keys(err).length) onSave({ ...f, name: f.name.trim() }) }}
+        onSubmit={async (e) => { e.preventDefault(); setTried(true); if (!Object.keys(err).length) await onSave({ ...f, name: f.name.trim() }) }}
         className="w-full max-w-[800px] rounded-[8px] border border-line bg-white">
         <div className="flex items-start justify-between border-b border-line p-6">
           <div>
@@ -98,7 +98,7 @@ export default function Registro({ obra, isNew, canDelete, onSave, onDelete, onC
           </div>
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-line p-6">
-          {canDelete && !isNew ? <Button type="button" variant="ghost" className="text-[#A12E22]" onClick={() => confirm('¿Eliminar esta obra?') && onDelete()}><Trash2 size={16} aria-hidden /> Eliminar</Button> : <span />}
+          {canDelete && !isNew ? <Button type="button" variant="ghost" className="text-[#A12E22]" onClick={async () => { if (confirm('¿Eliminar esta obra?')) await onDelete() }}><Trash2 size={16} aria-hidden /> Eliminar</Button> : <span />}
           <div className="flex gap-3"><Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button><Button type="submit">Guardar obra</Button></div>
         </div>
       </form>
