@@ -1,0 +1,5 @@
+# Dependencias de desarrollo, pruebas y scripts de validación/evidencia (P3)
+-r requirements-cpu.txt
+pytest>=8.0
+requests>=2.31
+matplotlib>=3.7
