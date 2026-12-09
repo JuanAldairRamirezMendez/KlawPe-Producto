@@ -13,7 +13,8 @@ from typing import Any, Mapping
 import numpy as np
 
 from ml.model.registry import ModelConfig, ModelRegistry
-from .contracts import GFS_SHAPE, WRF_SHAPE, WeatherPredictor
+from .aire_adapter import validate_aire_temporal_context
+from .contracts import GFS_SHAPE, WRF_SHAPE, WeatherPredictor, format_utc_compact, parse_times
 from .grid_builder import (
     build_physical_gfs_tensor,
     build_temporal_windows,
@@ -263,6 +264,16 @@ class ConvLSTMInferenceService:
             expected_grid_shape=self.gfs_shape,
         )
 
+        if getattr(self.predictor, "requires_utc_day_start", False):
+            pos_built = {dt: idx for idx, dt in enumerate(parse_times(built.times))}
+            expected_idx = [pos_built[dt] for dt in parse_times(expected_ts)]
+            validate_aire_temporal_context(
+                built.times,
+                past_hours=self.predictor.past_hours,
+                need_seq=bool(getattr(self.predictor, "need_seq", False)),
+                target_indices=expected_idx,
+            )
+
         y_grid, ts_out, cache_hit, inference_ms = self._run_regional_with_cache(
             built.x,
             built.times,
@@ -272,12 +283,16 @@ class ConvLSTMInferenceService:
         # Si la corrida regional tiene más horas que el horizonte objetivo (p. ej. caché multi-horizonte),
         # recortamos exactamente a expected_ts sin reejecutar el modelo.
         if built.target_start_utc is not None or built.target_hours is not None:
-            index_by_ts = {str(ts): idx for idx, ts in enumerate(ts_out)}
-            keep_indices = [index_by_ts[str(ts)] for ts in expected_ts if str(ts) in index_by_ts]
-            if len(keep_indices) != len(expected_ts):
+            index_by_ts = {format_utc_compact(dt): idx for idx, dt in enumerate(parse_times(ts_out))}
+            expected_compact = np.asarray(
+                [format_utc_compact(dt) for dt in parse_times(expected_ts)],
+                dtype=str,
+            )
+            keep_indices = [index_by_ts[ts] for ts in expected_compact if ts in index_by_ts]
+            if len(keep_indices) != len(expected_compact):
                 raise RuntimeError("El adaptador no devolvió todas las horas del horizonte esperado")
             y_grid = y_grid[keep_indices]
-            ts_out = expected_ts
+            ts_out = expected_compact
 
         wrf_lats = (
             terrain_patch["wrf_lats"]

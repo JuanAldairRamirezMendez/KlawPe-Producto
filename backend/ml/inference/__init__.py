@@ -1,4 +1,5 @@
 """Capa de inferencia, validación de datos y extracción geográfica para Vaciado Andino."""
+from .aire_adapter import AirePredictor
 from .contracts import CHANNELS, GFS_SHAPE, LIMA_TZ, WRF_SHAPE, WeatherPredictor, load_static, parse_times
 from .convlstm_adapter import ConvLSTMPredictor, OnnxWeatherPredictor
 from .grid_builder import (
@@ -25,6 +26,7 @@ from .service import ConvLSTMInferenceService
 from .starter_adapter import StarterPredictor
 
 __all__ = [
+    "AirePredictor",
     "BuiltGFSInput",
     "CHANNELS",
     "ConvLSTMInferenceService",
