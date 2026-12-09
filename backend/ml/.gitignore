@@ -1,0 +1,11 @@
+# Pesos binarios, artefactos npz y reportes generados localmente (P3)
+model/*.pt
+model/*.pth
+model/*.onnx
+model/*.onnx.data
+model/*.npz
+validation/reports/*
+!validation/reports/.gitkeep
+__pycache__/
+*.py[cod]
+.pytest_cache/
