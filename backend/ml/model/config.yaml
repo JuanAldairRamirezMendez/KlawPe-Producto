@@ -1,29 +1,23 @@
 # Configuración declarativa del módulo ML (Vaciado Andino — P3)
-# Nota: mientras no exista un checkpoint definitivo compatible de Kaggle junto con
-# sus artefactos de normalización/grilla, ConvLSTMInferenceService iniciará con available=False.
+# Modelo definitivo AIRE integrado desde modelo_aire.pt (ensamble de 12 modelos,
+# score de referencia 0.4967). Si modelo_aire.pt no existe en disco, el servicio
+# permanece con available=False sin simular predicciones.
 
-model_version: "pending_kaggle_checkpoint"
-status: "awaiting_final_weights"
-adapter: "convlstm"          # Opciones soportadas: "convlstm", "starter", "onnx"
+model_version: "aire-ensemble-v1"
+status: "active_aire_checkpoint"
+adapter: "aire"              # Opciones soportadas: "aire", "convlstm", "starter", "onnx"
 runtime: "pytorch"           # "pytorch" | "onnx"
 
 artifacts:
-  weights_path: "convlstm_andes_v1.pt"
-  normalization_path: "normalization.npz"
-  static_path: null          # Ruta a static.npz oficial (o variable KLAWPE_STATIC_PATH)
+  weights_path: "modelo_aire.pt"
+  normalization_path: null   # Embebido en modelo_aire.pt para adaptador "aire"
+  static_path: null          # Embebido en modelo_aire.pt para adaptador "aire"
 
 grid:
   gfs_shape: [17, 13]
   wrf_shape: [70, 35]
-  past_hours: 2              # Ventana [t-2, t-1, t]; ajustar si el modelo final usa más contexto
+  past_hours: 5              # Alcanza 00:00 UTC desde 00:00 Lima (05:00 UTC) y cubre need_seq=True (5 h)
   channels: ["RH", "T", "U", "V"]
 
 model_params:
-  hidden_channels: 64
-  num_layers: 2
-  kernel_size: 3
-  use_time_features: true
-  use_terrain: true
-  terrain_in_channels: 4
-  terrain_out_channels: 32
-  prediction_mode: "direct"  # "direct" | "anomaly"
+  batch_size: 64

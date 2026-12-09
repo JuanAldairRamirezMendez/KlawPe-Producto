@@ -10,6 +10,7 @@ import numpy as np
 import torch
 import yaml
 
+from ml.inference.aire_adapter import AirePredictor
 from ml.inference.contracts import GFS_SHAPE, WRF_SHAPE, WeatherPredictor, load_static
 from ml.inference.convlstm_adapter import ConvLSTMPredictor, OnnxWeatherPredictor
 from ml.inference.starter_adapter import StarterPredictor
@@ -108,9 +109,39 @@ class ModelRegistry:
         self._register_builtin_adapters()
 
     def _register_builtin_adapters(self) -> None:
+        self.register("aire", self._build_aire)
         self.register("convlstm", self._build_convlstm)
         self.register("starter", self._build_starter)
         self.register("onnx", self._build_onnx)
+
+    @staticmethod
+    def _build_aire(
+        *,
+        config: ModelConfig,
+        static: dict[str, np.ndarray] | None,
+        device: str,
+    ) -> WeatherPredictor:
+        weights = config.resolve_path(config.weights_path)
+        if weights is None or not weights.is_file():
+            raise FileNotFoundError(
+                f"No se encontraron pesos del modelo AIRE en '{weights}'. "
+                "El servicio permanece con available=False hasta recibir checkpoint definitivo."
+            )
+        batch_size = int(config.model_params.get("batch_size", 64))
+        try:
+            return AirePredictor(
+                weights_path=weights,
+                static_override=static,
+                past_hours=config.past_hours,
+                gfs_shape=config.gfs_shape,
+                wrf_shape=config.wrf_shape,
+                batch_size=batch_size,
+                device=device,
+            )
+        except (RuntimeError, ValueError, TypeError) as exc:
+            raise ModelCompatibilityError(
+                f"Artefactos incompatibles para adaptador 'aire': {exc}"
+            ) from exc
 
     @staticmethod
     def _build_convlstm(
@@ -311,6 +342,12 @@ class ModelRegistry:
         weights_abs = config.resolve_path(config.weights_path)
         norm_abs = config.resolve_path(config.normalization_path)
         static_abs = config.resolve_path(config.static_path)
+        if static_data is None and getattr(predictor, "static", None) is not None:
+            static_data = {
+                k: np.asarray(v, dtype=np.float32)
+                for k, v in dict(getattr(predictor, "static")).items()
+            }
+
         provenance = {
             "model_version": config.model_version,
             "adapter": key,
@@ -321,6 +358,11 @@ class ModelRegistry:
             "normalization_path": str(norm_abs) if norm_abs else None,
             "static_path": str(static_abs) if static_abs else None,
         }
+        predictor_prov = getattr(predictor, "provenance", None)
+        if isinstance(predictor_prov, Mapping):
+            for p_key, p_val in predictor_prov.items():
+                if p_val is not None and p_key not in provenance:
+                    provenance[p_key] = p_val
         return LoadedModelBundle(
             config=config,
             predictor=predictor,

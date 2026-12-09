@@ -1,6 +1,8 @@
 """Pruebas de ModelRegistry, disponibilidad estricta y rechazo de incompatibilidades."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
@@ -11,15 +13,19 @@ from ml.model import ModelCompatibilityError, ModelConfig, ModelRegistry
 from ml.tests.conftest import make_synthetic_gfs_grid
 
 
-def test_default_service_is_unavailable_without_real_weights(synthetic_static):
-    svc = ConvLSTMInferenceService()
-    assert svc.available is False
-    assert svc.unavailable_reason
-    assert svc.health()["available"] is False
+def test_default_service_is_unavailable_without_real_weights(synthetic_static, tmp_path):
+    missing_svc = ConvLSTMInferenceService(weights_path=tmp_path / "missing_weights.pt")
+    assert missing_svc.available is False
+    assert missing_svc.unavailable_reason
+    assert missing_svc.health()["available"] is False
 
     grid = make_synthetic_gfs_grid(synthetic_static, n_hours=26, forecast_hours=24)
     with pytest.raises(RuntimeError, match="no disponible"):
-        svc.predict(grid, None, -9.5338, -77.5231)
+        missing_svc.predict(grid, None, -9.5338, -77.5231)
+
+    default_svc = ConvLSTMInferenceService()
+    has_aire = (Path(__file__).resolve().parents[1] / "model" / "modelo_aire.pt").is_file()
+    assert default_svc.available is has_aire
 
 
 def test_registry_rejects_incompatible_checkpoint_without_strict_false(synthetic_static, tmp_path):

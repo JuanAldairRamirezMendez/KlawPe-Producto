@@ -21,15 +21,17 @@ from ml.tools.inspect_checkpoint import format_inspection_report, inspect_checkp
 from ml.validation.scientific_eval import run_scientific_evaluation
 
 
-def test_import_from_backend_root_matches_plan_contract():
+def test_import_from_backend_root_matches_plan_contract(tmp_path):
     """Verifica el import oficial exigido a P2 ejecutando directamente desde backend/."""
     backend_root = Path(__file__).resolve().parents[2]
     assert backend_root.name == "backend"
+    has_aire = (backend_root / "ml" / "model" / "modelo_aire.pt").is_file()
+    missing_pt = tmp_path / "missing.pt"
     code = (
         "from ml.inference.service import ConvLSTMInferenceService; "
-        "s = ConvLSTMInferenceService(); "
-        "assert s.available is False; "
-        "assert isinstance(s.health()['unavailable_reason'], str); "
+        f"s = ConvLSTMInferenceService(); assert s.available is {has_aire!r}; "
+        f"m = ConvLSTMInferenceService(weights_path={str(missing_pt)!r}); "
+        "assert m.available is False; assert isinstance(m.health()['unavailable_reason'], str); "
         "print('BACKEND_IMPORT_OK')"
     )
     proc = subprocess.run(
@@ -45,12 +47,14 @@ def test_import_from_backend_root_matches_plan_contract():
 def test_import_and_default_init_from_arbitrary_cwd_without_personal_paths(tmp_path):
     """Verifica portabilidad desde otro directorio de trabajo sin rutas absolutas personales."""
     backend_root = Path(__file__).resolve().parents[2]
+    has_aire = (backend_root / "ml" / "model" / "modelo_aire.pt").is_file()
+    missing_pt = tmp_path / "missing.pt"
     code = (
         f"import sys; sys.path.insert(0, {str(backend_root)!r}); "
         "from ml.inference.service import ConvLSTMInferenceService; "
-        "s = ConvLSTMInferenceService(); "
-        "assert s.available is False; "
-        "assert isinstance(s.health()['unavailable_reason'], str); "
+        f"s = ConvLSTMInferenceService(); assert s.available is {has_aire!r}; "
+        f"m = ConvLSTMInferenceService(weights_path={str(missing_pt)!r}); "
+        "assert m.available is False; assert isinstance(m.health()['unavailable_reason'], str); "
         "print('PORTABLE_OK')"
     )
     proc = subprocess.run(
