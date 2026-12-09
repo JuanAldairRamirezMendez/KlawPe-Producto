@@ -1,0 +1,29 @@
+# Configuración declarativa del módulo ML (Vaciado Andino — P3)
+# Nota: mientras no exista un checkpoint definitivo compatible de Kaggle junto con
+# sus artefactos de normalización/grilla, ConvLSTMInferenceService iniciará con available=False.
+
+model_version: "pending_kaggle_checkpoint"
+status: "awaiting_final_weights"
+adapter: "convlstm"          # Opciones soportadas: "convlstm", "starter", "onnx"
+runtime: "pytorch"           # "pytorch" | "onnx"
+
+artifacts:
+  weights_path: "convlstm_andes_v1.pt"
+  normalization_path: "normalization.npz"
+  static_path: null          # Ruta a static.npz oficial (o variable KLAWPE_STATIC_PATH)
+
+grid:
+  gfs_shape: [17, 13]
+  wrf_shape: [70, 35]
+  past_hours: 2              # Ventana [t-2, t-1, t]; ajustar si el modelo final usa más contexto
+  channels: ["RH", "T", "U", "V"]
+
+model_params:
+  hidden_channels: 64
+  num_layers: 2
+  kernel_size: 3
+  use_time_features: true
+  use_terrain: true
+  terrain_in_channels: 4
+  terrain_out_channels: 32
+  prediction_mode: "direct"  # "direct" | "anomaly"

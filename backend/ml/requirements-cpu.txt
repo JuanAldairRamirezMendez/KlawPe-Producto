@@ -1,0 +1,6 @@
+# Dependencias mínimas de ejecución ML en CPU (P2 / Docker)
+# Para imagen Docker ligera sin CUDA, instalar PyTorch CPU antes o con:
+#   pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r backend/ml/requirements-cpu.txt
+torch>=2.1
+numpy>=1.24
+PyYAML>=6.0
